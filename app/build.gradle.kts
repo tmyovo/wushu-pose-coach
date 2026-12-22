@@ -77,7 +77,7 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.9.0")
 
     // CameraX (Live preview + ImageAnalysis + VideoCapture recording)
-    val cameraXVersion = "1.4.1"
+    val cameraXVersion = "1.5.1"
     implementation("androidx.camera:camera-core:$cameraXVersion")
     implementation("androidx.camera:camera-camera2:$cameraXVersion")
     implementation("androidx.camera:camera-lifecycle:$cameraXVersion")
@@ -89,8 +89,8 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:$media3Version")
     implementation("androidx.media3:media3-ui:$media3Version")
 
-    // Offline Multi-Person Pose Inference (ONNX Runtime Android with XNNPACK / NNAPI)
-    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.22.0")
+    // Offline Multi-Person Pose Inference (ONNX Runtime Android)
+    implementation("com.microsoft.onnxruntime:onnxruntime-android:1.23.2")
 
     // Offline Template JSON serialization
     implementation("com.google.code.gson:gson:2.11.0")

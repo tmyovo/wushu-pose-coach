@@ -95,11 +95,12 @@ class LiveDetectFragment : Fragment() {
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val b = _binding ?: return@registerForActivityResult
             if (granted) {
-                binding.permissionContainer.visibility = View.GONE
+                b.permissionContainer.visibility = View.GONE
                 if (!isVideoMode) startCamera()
             } else {
-                binding.permissionContainer.visibility = View.VISIBLE
+                b.permissionContainer.visibility = View.VISIBLE
             }
         }
 

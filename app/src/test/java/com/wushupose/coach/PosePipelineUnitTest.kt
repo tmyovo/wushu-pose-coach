@@ -229,4 +229,37 @@ class PosePipelineUnitTest {
         assertEquals(1, decoded.frames.size)
         assertTrue(abs(decoded.frames[0].metrics[MetricType.LEFT_ELBOW.name]!! - 125.5f) < 1e-3f)
     }
+
+    @Test
+    fun decodesPresetJsonMissingOptionalFieldsWithoutNullPointerCrash() {
+        // Simulates bundled preset JSONs omitting normalizedKeypoints/description/metricConfidences
+        val minimalJson = """
+            {
+              "id": "preset_minimal",
+              "name": "刺刀突刺示例",
+              "frames": [
+                {
+                  "timestampMs": 0,
+                  "metrics": {
+                    "LEFT_ELBOW": 160.0,
+                    "RIGHT_KNEE": 170.0
+                  }
+                }
+              ]
+            }
+        """.trimIndent()
+
+        val decoded = ActionTemplateJsonCodec.decode(minimalJson)
+        assertEquals("", decoded.description)
+        assertEquals(WeaponMode.NONE, decoded.weaponMode)
+        assertNotNull(decoded.frames[0].normalizedKeypoints)
+        assertTrue(decoded.frames[0].normalizedKeypoints.isEmpty())
+
+        // Must pass through ActionEvaluator.setTemplate & evaluateFrame with zero NPE
+        val evaluator = ActionEvaluator()
+        evaluator.setTemplate(decoded)
+        val p = TrackedPerson(1, BoundingBox(100f, 50f, 220f, 350f), 0.9f, buildSyntheticSkeleton())
+        val evals = evaluator.evaluateFrame(listOf(p), DetectionConfig(), 100L)
+        assertEquals(1, evals.size)
+    }
 }

@@ -83,21 +83,13 @@ class YoloPoseDetector(private val context: Context) {
                     setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
                 }
 
-                var providerLabel = "CPU (${threads}T)"
+                var providerLabel = "CPU MLAS (${threads}T)"
                 if (useNnapi) {
                     try {
                         sessionOptions.addNnapi()
                         providerLabel = "NNAPI + CPU"
                     } catch (t: Throwable) {
-                        Log.w(TAG, "NNAPI unavailable, falling back to XNNPACK", t)
-                    }
-                }
-                if (!providerLabel.startsWith("NNAPI")) {
-                    try {
-                        sessionOptions.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
-                        providerLabel = "XNNPACK (${threads}T)"
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "XNNPACK unavailable, falling back to default CPU", t)
+                        Log.w(TAG, "NNAPI unavailable, falling back to CPU MLAS", t)
                     }
                 }
 

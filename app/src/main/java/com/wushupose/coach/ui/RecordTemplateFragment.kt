@@ -69,11 +69,12 @@ class RecordTemplateFragment : Fragment() {
 
     private val cameraPermissionLauncher =
         registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            val b = _binding ?: return@registerForActivityResult
             if (granted) {
-                binding.recordPermissionContainer.visibility = View.GONE
+                b.recordPermissionContainer.visibility = View.GONE
                 startRecordCamera()
             } else {
-                binding.recordPermissionContainer.visibility = View.VISIBLE
+                b.recordPermissionContainer.visibility = View.VISIBLE
             }
         }
 
