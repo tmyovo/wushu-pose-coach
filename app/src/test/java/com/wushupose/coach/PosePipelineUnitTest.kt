@@ -91,7 +91,7 @@ class PosePipelineUnitTest {
     @Test
     fun multiPersonTrackerKeepsIdsStableAcrossMotionAndBriefOcclusion() {
         val tracker = MultiPersonTracker()
-        val xs = floatArrayOf(100f, 260f, 420f, 580f)
+        val xs = listOf(100f, 260f, 420f, 580f)
 
         var initialIds: List<Int> = emptyList()
         for (frame in 0..10) {
