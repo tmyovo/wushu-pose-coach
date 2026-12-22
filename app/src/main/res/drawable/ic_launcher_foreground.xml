@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Stylized martial arts silhouette & target corners -->
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#22C55E"
+        android:strokeWidth="3.5"
+        android:strokeLineCap="round"
+        android:pathData="M28,36 L28,28 L36,28 M72,28 L80,28 L80,36 M80,72 L80,80 L72,80 M36,80 L28,80 L28,72" />
+    <path
+        android:fillColor="#22C55E"
+        android:pathData="M54,33 A5,5 0 1,0 54,43 A5,5 0 1,0 54,33 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#F8FAFC"
+        android:strokeWidth="4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M54,44 L54,60 M39,50 L54,47 L71,44 M54,60 L42,74 M54,60 L67,72" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="3"
+        android:strokeLineCap="round"
+        android:pathData="M62,48 L82,36" />
+</vector>

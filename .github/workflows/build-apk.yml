@@ -1,0 +1,116 @@
+name: Build Offline Android APK
+
+on:
+  push:
+    branches: [ "main", "master" ]
+  pull_request:
+    branches: [ "main", "master" ]
+  workflow_dispatch:
+    inputs:
+      model_name:
+        description: "Ultralytics pose model to bundle (yolo11n-pose or yolov8n-pose)"
+        required: false
+        default: "yolo11n-pose"
+        type: choice
+        options:
+          - yolo11n-pose
+          - yolov8n-pose
+      imgsz:
+        description: "Model input resolution (480 balanced, 640 far-field multi-person, 320 fastest)"
+        required: false
+        default: "480"
+        type: choice
+        options:
+          - "320"
+          - "416"
+          - "480"
+          - "640"
+      bundle_model:
+        description: "Auto-export & bundle ONNX pose model inside APK"
+        required: false
+        default: true
+        type: boolean
+
+jobs:
+  build-apk:
+    runs-on: ubuntu-latest
+
+    env:
+      MODEL_NAME: ${{ inputs.model_name || 'yolo11n-pose' }}
+      MODEL_IMGSZ: ${{ inputs.imgsz || '480' }}
+      BUNDLE_MODEL: ${{ github.event_name != 'workflow_dispatch' || inputs.bundle_model }}
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Cache exported ONNX pose model
+        if: env.BUNDLE_MODEL == 'true'
+        id: cache-onnx
+        uses: actions/cache@v4
+        with:
+          path: app/src/main/assets/models/yolo11n-pose.onnx
+          key: onnx-pose-${{ env.MODEL_NAME }}-${{ env.MODEL_IMGSZ }}-v1
+
+      - name: Set up Python for ONNX export
+        if: env.BUNDLE_MODEL == 'true' && steps.cache-onnx.outputs.cache-hit != 'true'
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Export YOLO Pose model to ONNX
+        if: env.BUNDLE_MODEL == 'true' && steps.cache-onnx.outputs.cache-hit != 'true'
+        run: |
+          python -m pip install --upgrade pip
+          pip install --no-cache-dir ultralytics onnx onnxruntime
+          python scripts/export_yolo_pose_onnx.py \
+            --model "${{ env.MODEL_NAME }}" \
+            --imgsz "${{ env.MODEL_IMGSZ }}" \
+            --output "app/src/main/assets/models/yolo11n-pose.onnx"
+
+      - name: Verify bundled model status
+        run: |
+          if [ -f "app/src/main/assets/models/yolo11n-pose.onnx" ]; then
+            ls -lh app/src/main/assets/models/yolo11n-pose.onnx
+          else
+            echo "Building without bundled ONNX model (app supports importing .onnx at runtime)."
+          fi
+
+      - name: Set up JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: "temurin"
+          java-version: "17"
+
+      - name: Accept Android SDK licenses
+        run: |
+          if [ -n "$ANDROID_HOME" ] && [ -x "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" ]; then
+            yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          fi
+
+      - name: Set up Gradle 8.9
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Run JVM Unit Tests
+        run: gradle testDebugUnitTest --stacktrace
+
+      - name: Build Debug APK
+        run: gradle assembleDebug --stacktrace
+
+      - name: Rename output APK
+        run: |
+          mkdir -p dist
+          APK_PATH=$(find app/build/outputs/apk/debug -name "*.apk" | head -n 1)
+          echo "Built APK: $APK_PATH"
+          cp "$APK_PATH" "dist/wushu-pose-coach-${{ env.MODEL_NAME }}-${{ env.MODEL_IMGSZ }}-debug.apk"
+          ls -lh dist/
+
+      - name: Upload Debug APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: wushu-pose-coach-debug-apk
+          path: dist/*.apk
+          if-no-files-found: error
+          retention-days: 30

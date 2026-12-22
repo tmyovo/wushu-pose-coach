@@ -1,0 +1,25 @@
+*.iml
+.gradle
+/local.properties
+/.idea
+.DS_Store
+/build
+/captures
+.externalNativeBuild
+.cxx
+/app/build
+*.apk
+*.aab
+*.jks
+*.keystore
+
+# Large model weights (auto-exported in GitHub Actions or placed manually)
+app/src/main/assets/models/*.onnx
+app/src/main/assets/models/*.tflite
+*.pt
+
+# Local sample videos / Python scratch
+*.mp4
+*.mov
+__pycache__/
+.venv/

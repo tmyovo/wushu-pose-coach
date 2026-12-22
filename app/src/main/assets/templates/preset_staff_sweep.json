@@ -1,0 +1,134 @@
+{
+  "id": "preset_staff_sweep",
+  "name": "棍棒平扫（内置示例）",
+  "description": "双手握棍低重心马步/弓步转换平扫动作示例，适合棍术、长枪横扫练习",
+  "weaponMode": "TWO_HAND",
+  "sampleFps": 5.0,
+  "durationMs": 1600,
+  "createdAtMs": 1735689500000,
+  "isPreset": true,
+  "sourceType": "PRESET",
+  "schemaVersion": 1,
+  "frames": [
+    {
+      "timestampMs": 0,
+      "metrics": {
+        "LEFT_ELBOW": 98.0,
+        "RIGHT_ELBOW": 112.0,
+        "LEFT_SHOULDER": 55.0,
+        "RIGHT_SHOULDER": 64.0,
+        "LEFT_KNEE": 128.0,
+        "RIGHT_KNEE": 130.0,
+        "LEFT_HIP": 140.0,
+        "RIGHT_HIP": 142.0,
+        "TRUNK_LEAN": 12.0,
+        "STANCE_HEIGHT": 1.18,
+        "STANCE_WIDTH": 1.15,
+        "WEAPON_AXIS": 10.0,
+        "WEAPON_WRIST_ANGLE": 35.0
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.9, "RIGHT_ELBOW": 0.9, "LEFT_SHOULDER": 0.9, "RIGHT_SHOULDER": 0.9,
+        "LEFT_KNEE": 0.9, "RIGHT_KNEE": 0.9, "LEFT_HIP": 0.9, "RIGHT_HIP": 0.9,
+        "TRUNK_LEAN": 0.9, "STANCE_HEIGHT": 0.9, "STANCE_WIDTH": 0.9,
+        "WEAPON_AXIS": 0.85, "WEAPON_WRIST_ANGLE": 0.85
+      }
+    },
+    {
+      "timestampMs": 400,
+      "metrics": {
+        "LEFT_ELBOW": 130.0,
+        "RIGHT_ELBOW": 136.0,
+        "LEFT_SHOULDER": 76.0,
+        "RIGHT_SHOULDER": 78.0,
+        "LEFT_KNEE": 116.0,
+        "RIGHT_KNEE": 124.0,
+        "LEFT_HIP": 132.0,
+        "RIGHT_HIP": 136.0,
+        "TRUNK_LEAN": 16.0,
+        "STANCE_HEIGHT": 1.08,
+        "STANCE_WIDTH": 1.28,
+        "WEAPON_AXIS": 3.0,
+        "WEAPON_WRIST_ANGLE": 24.0
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.9, "RIGHT_ELBOW": 0.9, "LEFT_SHOULDER": 0.9, "RIGHT_SHOULDER": 0.9,
+        "LEFT_KNEE": 0.9, "RIGHT_KNEE": 0.9, "LEFT_HIP": 0.9, "RIGHT_HIP": 0.9,
+        "TRUNK_LEAN": 0.9, "STANCE_HEIGHT": 0.9, "STANCE_WIDTH": 0.9,
+        "WEAPON_AXIS": 0.85, "WEAPON_WRIST_ANGLE": 0.85
+      }
+    },
+    {
+      "timestampMs": 800,
+      "metrics": {
+        "LEFT_ELBOW": 154.0,
+        "RIGHT_ELBOW": 152.0,
+        "LEFT_SHOULDER": 86.0,
+        "RIGHT_SHOULDER": 84.0,
+        "LEFT_KNEE": 108.0,
+        "RIGHT_KNEE": 114.0,
+        "LEFT_HIP": 125.0,
+        "RIGHT_HIP": 128.0,
+        "TRUNK_LEAN": 18.0,
+        "STANCE_HEIGHT": 1.00,
+        "STANCE_WIDTH": 1.36,
+        "WEAPON_AXIS": 0.0,
+        "WEAPON_WRIST_ANGLE": 18.0
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.9, "RIGHT_ELBOW": 0.9, "LEFT_SHOULDER": 0.9, "RIGHT_SHOULDER": 0.9,
+        "LEFT_KNEE": 0.9, "RIGHT_KNEE": 0.9, "LEFT_HIP": 0.9, "RIGHT_HIP": 0.9,
+        "TRUNK_LEAN": 0.9, "STANCE_HEIGHT": 0.9, "STANCE_WIDTH": 0.9,
+        "WEAPON_AXIS": 0.85, "WEAPON_WRIST_ANGLE": 0.85
+      }
+    },
+    {
+      "timestampMs": 1200,
+      "metrics": {
+        "LEFT_ELBOW": 146.0,
+        "RIGHT_ELBOW": 144.0,
+        "LEFT_SHOULDER": 80.0,
+        "RIGHT_SHOULDER": 78.0,
+        "LEFT_KNEE": 112.0,
+        "RIGHT_KNEE": 118.0,
+        "LEFT_HIP": 128.0,
+        "RIGHT_HIP": 132.0,
+        "TRUNK_LEAN": 16.0,
+        "STANCE_HEIGHT": 1.04,
+        "STANCE_WIDTH": 1.32,
+        "WEAPON_AXIS": -3.0,
+        "WEAPON_WRIST_ANGLE": 20.0
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.9, "RIGHT_ELBOW": 0.9, "LEFT_SHOULDER": 0.9, "RIGHT_SHOULDER": 0.9,
+        "LEFT_KNEE": 0.9, "RIGHT_KNEE": 0.9, "LEFT_HIP": 0.9, "RIGHT_HIP": 0.9,
+        "TRUNK_LEAN": 0.9, "STANCE_HEIGHT": 0.9, "STANCE_WIDTH": 0.9,
+        "WEAPON_AXIS": 0.85, "WEAPON_WRIST_ANGLE": 0.85
+      }
+    },
+    {
+      "timestampMs": 1600,
+      "metrics": {
+        "LEFT_ELBOW": 106.0,
+        "RIGHT_ELBOW": 116.0,
+        "LEFT_SHOULDER": 58.0,
+        "RIGHT_SHOULDER": 62.0,
+        "LEFT_KNEE": 126.0,
+        "RIGHT_KNEE": 128.0,
+        "LEFT_HIP": 138.0,
+        "RIGHT_HIP": 140.0,
+        "TRUNK_LEAN": 12.0,
+        "STANCE_HEIGHT": 1.16,
+        "STANCE_WIDTH": 1.18,
+        "WEAPON_AXIS": 8.0,
+        "WEAPON_WRIST_ANGLE": 32.0
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.9, "RIGHT_ELBOW": 0.9, "LEFT_SHOULDER": 0.9, "RIGHT_SHOULDER": 0.9,
+        "LEFT_KNEE": 0.9, "RIGHT_KNEE": 0.9, "LEFT_HIP": 0.9, "RIGHT_HIP": 0.9,
+        "TRUNK_LEAN": 0.9, "STANCE_HEIGHT": 0.9, "STANCE_WIDTH": 0.9,
+        "WEAPON_AXIS": 0.85, "WEAPON_WRIST_ANGLE": 0.85
+      }
+    }
+  ]
+}

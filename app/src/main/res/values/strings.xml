@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">武术动作纠偏</string>
+    <string name="nav_live_detect">实时检测</string>
+    <string name="nav_record_template">录制标准动作</string>
+    <string name="nav_template_manager">模板管理</string>
+
+    <string name="permission_camera_needed">需要相机权限才能进行实时多人动作识别与标准模板录制</string>
+    <string name="grant_permission">授予相机权限</string>
+
+    <string name="select_template">选择动作模板</string>
+    <string name="tolerance_label">动作容差阈值</string>
+    <string name="toggle_skeleton">骨骼线</string>
+    <string name="toggle_labels">问题提示</string>
+    <string name="toggle_weapon">器械轴线</string>
+    <string name="toggle_mirror">镜像兼容</string>
+
+    <string name="btn_import_video">导入练习视频</string>
+    <string name="btn_back_camera">返回摄像头</string>
+    <string name="btn_flip_camera">切换镜头</string>
+    <string name="btn_import_model">导入模型</string>
+
+    <string name="record_start">开始录制标准动作</string>
+    <string name="record_stop">停止录制</string>
+    <string name="pick_demo_video">从相册导入示范视频</string>
+    <string name="extract_and_save">离线提取并保存模板</string>
+    <string name="rerecord_video">重新录制/选择</string>
+</resources>

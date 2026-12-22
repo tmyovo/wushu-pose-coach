@@ -1,0 +1,119 @@
+{
+  "id": "preset_bow_stance",
+  "name": "通用弓步冲拳（内置示例）",
+  "description": "徒手武术基础弓步冲拳：前腿屈膝沉髋、后腿蹬直、躯干挺拔、前臂直冲",
+  "weaponMode": "NONE",
+  "sampleFps": 5.0,
+  "durationMs": 1400,
+  "createdAtMs": 1735689400000,
+  "isPreset": true,
+  "sourceType": "PRESET",
+  "schemaVersion": 1,
+  "frames": [
+    {
+      "timestampMs": 0,
+      "metrics": {
+        "LEFT_ELBOW": 86.0,
+        "RIGHT_ELBOW": 86.0,
+        "LEFT_SHOULDER": 26.0,
+        "RIGHT_SHOULDER": 26.0,
+        "LEFT_KNEE": 158.0,
+        "RIGHT_KNEE": 158.0,
+        "LEFT_HIP": 168.0,
+        "RIGHT_HIP": 168.0,
+        "TRUNK_LEAN": 6.0,
+        "STANCE_HEIGHT": 1.48,
+        "STANCE_WIDTH": 0.55
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.95, "RIGHT_ELBOW": 0.95, "LEFT_SHOULDER": 0.95, "RIGHT_SHOULDER": 0.95,
+        "LEFT_KNEE": 0.95, "RIGHT_KNEE": 0.95, "LEFT_HIP": 0.95, "RIGHT_HIP": 0.95,
+        "TRUNK_LEAN": 0.95, "STANCE_HEIGHT": 0.95, "STANCE_WIDTH": 0.95
+      }
+    },
+    {
+      "timestampMs": 350,
+      "metrics": {
+        "LEFT_ELBOW": 132.0,
+        "RIGHT_ELBOW": 76.0,
+        "LEFT_SHOULDER": 62.0,
+        "RIGHT_SHOULDER": 24.0,
+        "LEFT_KNEE": 124.0,
+        "RIGHT_KNEE": 166.0,
+        "LEFT_HIP": 134.0,
+        "RIGHT_HIP": 170.0,
+        "TRUNK_LEAN": 10.0,
+        "STANCE_HEIGHT": 1.18,
+        "STANCE_WIDTH": 1.05
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.95, "RIGHT_ELBOW": 0.95, "LEFT_SHOULDER": 0.95, "RIGHT_SHOULDER": 0.95,
+        "LEFT_KNEE": 0.95, "RIGHT_KNEE": 0.95, "LEFT_HIP": 0.95, "RIGHT_HIP": 0.95,
+        "TRUNK_LEAN": 0.95, "STANCE_HEIGHT": 0.95, "STANCE_WIDTH": 0.95
+      }
+    },
+    {
+      "timestampMs": 700,
+      "metrics": {
+        "LEFT_ELBOW": 170.0,
+        "RIGHT_ELBOW": 68.0,
+        "LEFT_SHOULDER": 88.0,
+        "RIGHT_SHOULDER": 22.0,
+        "LEFT_KNEE": 102.0,
+        "RIGHT_KNEE": 172.0,
+        "LEFT_HIP": 116.0,
+        "RIGHT_HIP": 172.0,
+        "TRUNK_LEAN": 12.0,
+        "STANCE_HEIGHT": 0.98,
+        "STANCE_WIDTH": 1.32
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.95, "RIGHT_ELBOW": 0.95, "LEFT_SHOULDER": 0.95, "RIGHT_SHOULDER": 0.95,
+        "LEFT_KNEE": 0.95, "RIGHT_KNEE": 0.95, "LEFT_HIP": 0.95, "RIGHT_HIP": 0.95,
+        "TRUNK_LEAN": 0.95, "STANCE_HEIGHT": 0.95, "STANCE_WIDTH": 0.95
+      }
+    },
+    {
+      "timestampMs": 1050,
+      "metrics": {
+        "LEFT_ELBOW": 168.0,
+        "RIGHT_ELBOW": 70.0,
+        "LEFT_SHOULDER": 86.0,
+        "RIGHT_SHOULDER": 24.0,
+        "LEFT_KNEE": 104.0,
+        "RIGHT_KNEE": 171.0,
+        "LEFT_HIP": 118.0,
+        "RIGHT_HIP": 171.0,
+        "TRUNK_LEAN": 12.0,
+        "STANCE_HEIGHT": 1.00,
+        "STANCE_WIDTH": 1.30
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.95, "RIGHT_ELBOW": 0.95, "LEFT_SHOULDER": 0.95, "RIGHT_SHOULDER": 0.95,
+        "LEFT_KNEE": 0.95, "RIGHT_KNEE": 0.95, "LEFT_HIP": 0.95, "RIGHT_HIP": 0.95,
+        "TRUNK_LEAN": 0.95, "STANCE_HEIGHT": 0.95, "STANCE_WIDTH": 0.95
+      }
+    },
+    {
+      "timestampMs": 1400,
+      "metrics": {
+        "LEFT_ELBOW": 92.0,
+        "RIGHT_ELBOW": 88.0,
+        "LEFT_SHOULDER": 30.0,
+        "RIGHT_SHOULDER": 28.0,
+        "LEFT_KNEE": 152.0,
+        "RIGHT_KNEE": 156.0,
+        "LEFT_HIP": 164.0,
+        "RIGHT_HIP": 166.0,
+        "TRUNK_LEAN": 7.0,
+        "STANCE_HEIGHT": 1.44,
+        "STANCE_WIDTH": 0.62
+      },
+      "metricConfidences": {
+        "LEFT_ELBOW": 0.95, "RIGHT_ELBOW": 0.95, "LEFT_SHOULDER": 0.95, "RIGHT_SHOULDER": 0.95,
+        "LEFT_KNEE": 0.95, "RIGHT_KNEE": 0.95, "LEFT_HIP": 0.95, "RIGHT_HIP": 0.95,
+        "TRUNK_LEAN": 0.95, "STANCE_HEIGHT": 0.95, "STANCE_WIDTH": 0.95
+      }
+    }
+  ]
+}
