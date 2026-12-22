@@ -90,7 +90,9 @@ class MultiPersonTracker(
 
     fun update(detections: List<PersonDetection>, timestampMs: Long): List<TrackedPerson> {
         val highDets = detections.filter { it.score >= highConfThreshold }
-        val lowDets = detections.filter { it.score in lowConfThreshold until highConfThreshold }
+        val lowDets = detections.filter {
+            it.score >= lowConfThreshold && it.score < highConfThreshold
+        }
 
         val predictedBoxes = tracks.associate { it.id to it.predictBox() }
         val matchedTrackIds = HashSet<Int>()
