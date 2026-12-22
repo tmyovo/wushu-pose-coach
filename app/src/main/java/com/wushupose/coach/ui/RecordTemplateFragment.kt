@@ -26,6 +26,7 @@ import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import androidx.lifecycle.lifecycleScope
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.RangeSlider
 import com.wushupose.coach.MainActivity
 import com.wushupose.coach.R
 import com.wushupose.coach.databinding.FragmentRecordTemplateBinding
@@ -130,19 +131,21 @@ class RecordTemplateFragment : Fragment() {
             pickDemoVideoLauncher.launch(arrayOf("video/*"))
         }
 
-        binding.rangeSliderTrim.addOnChangeListener { slider, _, fromUser ->
-            val values = slider.values
-            if (values.size >= 2) {
-                trimStartMs = (values[0] * 1000f).toLong().coerceIn(0L, videoDurationMs)
-                trimEndMs = (values[1] * 1000f).toLong().coerceIn(trimStartMs + 300L, max(300L, videoDurationMs))
-                updateTrimLabel()
-                if (fromUser) {
-                    val activeThumb = slider.activeThumbIndex
-                    val previewMs = if (activeThumb == 1) trimEndMs else trimStartMs
-                    refreshPreviewThumb(previewMs)
+        binding.rangeSliderTrim.addOnChangeListener(object : RangeSlider.OnChangeListener {
+            override fun onValueChange(slider: RangeSlider, value: Float, fromUser: Boolean) {
+                val values = slider.values
+                if (values.size >= 2) {
+                    trimStartMs = (values[0] * 1000f).toLong().coerceIn(0L, videoDurationMs)
+                    trimEndMs = (values[1] * 1000f).toLong().coerceIn(trimStartMs + 300L, max(300L, videoDurationMs))
+                    updateTrimLabel()
+                    if (fromUser) {
+                        val activeThumb = slider.activeThumbIndex
+                        val previewMs = if (activeThumb == 1) trimEndMs else trimStartMs
+                        refreshPreviewThumb(previewMs)
+                    }
                 }
             }
-        }
+        })
 
         binding.btnRerecord.setOnClickListener {
             extractionJob?.cancel()

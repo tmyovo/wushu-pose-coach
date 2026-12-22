@@ -58,113 +58,117 @@ class YoloPoseDetector(private val context: Context) {
     )
         private set
 
-    fun initialize(useNnapi: Boolean = false): ModelStatus = synchronized(lock) {
-        releaseSessionLocked()
-
-        val modelFile = resolveModelFile()
-        if (modelFile == null || !modelFile.exists() || modelFile.length() < 1024L) {
-            status = ModelStatus(
-                isReady = false,
-                modelName = "未找到模型",
-                inputSize = 480,
-                providerName = "无",
-                message = "未检测到离线模型文件(.onnx)，请点击「导入模型」或在 GitHub Actions 开启模型打包。"
-            )
-            return status
-        }
-
-        return try {
-            val env = ortEnv ?: OrtEnvironment.getEnvironment().also { ortEnv = it }
-            val threads = max(2, min(4, Runtime.getRuntime().availableProcessors() / 2))
-            val sessionOptions = OrtSession.SessionOptions().apply {
-                setIntraOpNumThreads(threads)
-                setInterOpNumThreads(1)
-                setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
-            }
-
-            var providerLabel = "CPU (${threads}T)"
-            if (useNnapi) {
-                try {
-                    sessionOptions.addNnapi()
-                    providerLabel = "NNAPI + CPU"
-                } catch (t: Throwable) {
-                    Log.w(TAG, "NNAPI unavailable, falling back to XNNPACK", t)
-                }
-            }
-            if (!providerLabel.startsWith("NNAPI")) {
-                try {
-                    sessionOptions.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
-                    providerLabel = "XNNPACK (${threads}T)"
-                } catch (t: Throwable) {
-                    Log.w(TAG, "XNNPACK unavailable, falling back to default CPU", t)
-                }
-            }
-
-            val session = env.createSession(modelFile.absolutePath, sessionOptions)
-            sessionOptions.close()
-
-            val firstInputName = session.inputNames.firstOrNull() ?: "images"
-            val tensorInfo = session.inputInfo[firstInputName]?.info as? TensorInfo
-            val shape = tensorInfo?.shape
-            val h = if (shape != null && shape.size >= 4 && shape[2] > 0L) shape[2].toInt() else 480
-            val w = if (shape != null && shape.size >= 4 && shape[3] > 0L) shape[3].toInt() else 480
-
-            ortSession = session
-            inputName = firstInputName
-            inputHeight = h
-            inputWidth = w
-            allocateBuffersLocked(w, h)
-
-            status = ModelStatus(
-                isReady = true,
-                modelName = modelFile.name,
-                inputSize = w,
-                providerName = providerLabel,
-                message = "离线模型就绪：${modelFile.name} (${w}x${h} · $providerLabel)"
-            )
-            status
-        } catch (t: Throwable) {
-            Log.e(TAG, "Failed to load ONNX pose model", t)
+    fun initialize(useNnapi: Boolean = false): ModelStatus {
+        synchronized(lock) {
             releaseSessionLocked()
-            status = ModelStatus(
-                isReady = false,
-                modelName = modelFile.name,
-                inputSize = 480,
-                providerName = "错误",
-                message = "模型加载失败：${t.message ?: "请检查是否为有效的 YOLO-Pose ONNX 模型"}"
-            )
-            status
+
+            val modelFile = resolveModelFile()
+            if (modelFile == null || !modelFile.exists() || modelFile.length() < 1024L) {
+                status = ModelStatus(
+                    isReady = false,
+                    modelName = "未找到模型",
+                    inputSize = 480,
+                    providerName = "无",
+                    message = "未检测到离线模型文件(.onnx)，请点击「导入模型」或在 GitHub Actions 开启模型打包。"
+                )
+                return status
+            }
+
+            return try {
+                val env = ortEnv ?: OrtEnvironment.getEnvironment().also { ortEnv = it }
+                val threads = max(2, min(4, Runtime.getRuntime().availableProcessors() / 2))
+                val sessionOptions = OrtSession.SessionOptions().apply {
+                    setIntraOpNumThreads(threads)
+                    setInterOpNumThreads(1)
+                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                }
+
+                var providerLabel = "CPU (${threads}T)"
+                if (useNnapi) {
+                    try {
+                        sessionOptions.addNnapi()
+                        providerLabel = "NNAPI + CPU"
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "NNAPI unavailable, falling back to XNNPACK", t)
+                    }
+                }
+                if (!providerLabel.startsWith("NNAPI")) {
+                    try {
+                        sessionOptions.addXnnpack(mapOf("intra_op_num_threads" to threads.toString()))
+                        providerLabel = "XNNPACK (${threads}T)"
+                    } catch (t: Throwable) {
+                        Log.w(TAG, "XNNPACK unavailable, falling back to default CPU", t)
+                    }
+                }
+
+                val session = env.createSession(modelFile.absolutePath, sessionOptions)
+                sessionOptions.close()
+
+                val firstInputName = session.inputNames.firstOrNull() ?: "images"
+                val tensorInfo = session.inputInfo[firstInputName]?.info as? TensorInfo
+                val shape = tensorInfo?.shape
+                val h = if (shape != null && shape.size >= 4 && shape[2] > 0L) shape[2].toInt() else 480
+                val w = if (shape != null && shape.size >= 4 && shape[3] > 0L) shape[3].toInt() else 480
+
+                ortSession = session
+                inputName = firstInputName
+                inputHeight = h
+                inputWidth = w
+                allocateBuffersLocked(w, h)
+
+                status = ModelStatus(
+                    isReady = true,
+                    modelName = modelFile.name,
+                    inputSize = w,
+                    providerName = providerLabel,
+                    message = "离线模型就绪：${modelFile.name} (${w}x${h} · $providerLabel)"
+                )
+                status
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to load ONNX pose model", t)
+                releaseSessionLocked()
+                status = ModelStatus(
+                    isReady = false,
+                    modelName = modelFile.name,
+                    inputSize = 480,
+                    providerName = "错误",
+                    message = "模型加载失败：${t.message ?: "请检查是否为有效的 YOLO-Pose ONNX 模型"}"
+                )
+                status
+            }
         }
     }
 
     /**
      * Imports a user-selected `.onnx` model from Android storage and reloads the session immediately.
      */
-    fun importModelFromUri(uri: Uri, useNnapi: Boolean = false): ModelStatus = synchronized(lock) {
-        try {
-            val modelsDir = File(context.filesDir, ASSETS_MODEL_DIR).apply { mkdirs() }
-            val targetFile = File(modelsDir, CUSTOM_MODEL_FILENAME)
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(targetFile).use { output ->
-                    input.copyTo(output)
-                }
-            } ?: return ModelStatus(
-                isReady = false,
-                modelName = "导入失败",
-                inputSize = 480,
-                providerName = "-",
-                message = "无法读取所选模型文件"
-            )
-            initialize(useNnapi)
-        } catch (t: Throwable) {
-            Log.e(TAG, "Failed to import ONNX model", t)
-            ModelStatus(
-                isReady = false,
-                modelName = "导入失败",
-                inputSize = 480,
-                providerName = "-",
-                message = "导入模型失败：${t.message}"
-            )
+    fun importModelFromUri(uri: Uri, useNnapi: Boolean = false): ModelStatus {
+        synchronized(lock) {
+            return try {
+                val modelsDir = File(context.filesDir, ASSETS_MODEL_DIR).apply { mkdirs() }
+                val targetFile = File(modelsDir, CUSTOM_MODEL_FILENAME)
+                context.contentResolver.openInputStream(uri)?.use { input ->
+                    FileOutputStream(targetFile).use { output ->
+                        input.copyTo(output)
+                    }
+                } ?: return ModelStatus(
+                    isReady = false,
+                    modelName = "导入失败",
+                    inputSize = 480,
+                    providerName = "-",
+                    message = "无法读取所选模型文件"
+                )
+                initialize(useNnapi)
+            } catch (t: Throwable) {
+                Log.e(TAG, "Failed to import ONNX model", t)
+                ModelStatus(
+                    isReady = false,
+                    modelName = "导入失败",
+                    inputSize = 480,
+                    providerName = "-",
+                    message = "导入模型失败：${t.message}"
+                )
+            }
         }
     }
 
@@ -175,67 +179,71 @@ class YoloPoseDetector(private val context: Context) {
         weaponMode: WeaponMode = WeaponMode.NONE,
         enableWeapon: Boolean = true,
         minKeypointConfidence: Float = 0.35f
-    ): List<PersonDetection> = synchronized(lock) {
-        val env = ortEnv ?: return emptyList()
-        val session = ortSession ?: return emptyList()
-        val lbBitmap = letterboxBitmap ?: return emptyList()
-        if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return emptyList()
+    ): List<PersonDetection> {
+        synchronized(lock) {
+            val env = ortEnv ?: return emptyList()
+            val session = ortSession ?: return emptyList()
+            val lbBitmap = letterboxBitmap ?: return emptyList()
+            if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return emptyList()
 
-        val letterboxInfo = ImageUtils.bitmapToLetterboxNchw(
-            src = bitmap,
-            inputWidth = inputWidth,
-            inputHeight = inputHeight,
-            letterboxBitmap = lbBitmap,
-            pixelScratch = pixelScratch,
-            outFloatArray = floatScratch
-        )
-
-        val inputShape = longArrayOf(1L, 3L, inputHeight.toLong(), inputWidth.toLong())
-        val inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(floatScratch), inputShape)
-        val detections = try {
-            val result = session.run(mapOf(inputName to inputTensor))
-            try {
-                val outTensor = result.get(0) as? OnnxTensor ?: return emptyList()
-                val outShape = outTensor.info.shape
-                val outBuf = outTensor.floatBuffer ?: return emptyList()
-                val rawOut = FloatArray(outBuf.remaining())
-                outBuf.get(rawOut)
-                YoloPoseOutputParser.parse(
-                    rawOutput = rawOut,
-                    shape = outShape,
-                    letterbox = letterboxInfo,
-                    confThreshold = confThreshold,
-                    nmsIouThreshold = nmsIouThreshold
-                )
-            } finally {
-                result.close()
-            }
-        } finally {
-            inputTensor.close()
-        }
-
-        if (!enableWeapon || weaponMode == WeaponMode.NONE || detections.isEmpty()) {
-            return detections
-        }
-
-        val luma = ImageUtils.bitmapToLumaFrame(bitmap, maxDim = 360)
-        return detections.map { det ->
-            val weapon = WeaponAxisEstimator.estimate(
-                luma = luma,
-                person = det,
-                weaponMode = weaponMode,
-                minKpConf = minKeypointConfidence
+            val letterboxInfo = ImageUtils.bitmapToLetterboxNchw(
+                src = bitmap,
+                inputWidth = inputWidth,
+                inputHeight = inputHeight,
+                letterboxBitmap = lbBitmap,
+                pixelScratch = pixelScratch,
+                outFloatArray = floatScratch
             )
-            if (weapon != null) det.copy(weapon = weapon) else det
+
+            val inputShape = longArrayOf(1L, 3L, inputHeight.toLong(), inputWidth.toLong())
+            val inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(floatScratch), inputShape)
+            val detections = try {
+                val result = session.run(mapOf(inputName to inputTensor))
+                try {
+                    val outTensor = result.get(0) as? OnnxTensor ?: return emptyList()
+                    val outShape = outTensor.info.shape
+                    val outBuf = outTensor.floatBuffer ?: return emptyList()
+                    val rawOut = FloatArray(outBuf.remaining())
+                    outBuf.get(rawOut)
+                    YoloPoseOutputParser.parse(
+                        rawOutput = rawOut,
+                        shape = outShape,
+                        letterbox = letterboxInfo,
+                        confThreshold = confThreshold,
+                        nmsIouThreshold = nmsIouThreshold
+                    )
+                } finally {
+                    result.close()
+                }
+            } finally {
+                inputTensor.close()
+            }
+
+            if (!enableWeapon || weaponMode == WeaponMode.NONE || detections.isEmpty()) {
+                return detections
+            }
+
+            val luma = ImageUtils.bitmapToLumaFrame(bitmap, maxDim = 360)
+            return detections.map { det ->
+                val weapon = WeaponAxisEstimator.estimate(
+                    luma = luma,
+                    person = det,
+                    weaponMode = weaponMode,
+                    minKpConf = minKeypointConfidence
+                )
+                if (weapon != null) det.copy(weapon = weapon) else det
+            }
         }
     }
 
-    fun close() = synchronized(lock) {
-        releaseSessionLocked()
-        letterboxBitmap?.recycle()
-        letterboxBitmap = null
-        ortEnv?.close()
-        ortEnv = null
+    fun close() {
+        synchronized(lock) {
+            releaseSessionLocked()
+            letterboxBitmap?.recycle()
+            letterboxBitmap = null
+            ortEnv?.close()
+            ortEnv = null
+        }
     }
 
     private fun releaseSessionLocked() {

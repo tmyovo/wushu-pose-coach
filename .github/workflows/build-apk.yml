@@ -96,10 +96,24 @@ jobs:
           gradle-version: "8.9"
 
       - name: Run JVM Unit Tests
-        run: gradle testDebugUnitTest --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle testDebugUnitTest --stacktrace --console=plain 2>&1 | tee test_build.log; then
+            grep -E "^e: |FAILURE:|FAILED|Exception|Error:|error:" test_build.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Build Debug APK
-        run: gradle assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          if ! gradle assembleDebug --stacktrace --console=plain 2>&1 | tee apk_build.log; then
+            grep -E "^e: |FAILURE:|FAILED|Exception|Error:|error:" apk_build.log | head -n 30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Rename output APK
         run: |

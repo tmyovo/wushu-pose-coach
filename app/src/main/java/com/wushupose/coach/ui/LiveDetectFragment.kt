@@ -35,6 +35,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.slider.Slider
 import com.wushupose.coach.R
 import com.wushupose.coach.databinding.FragmentLiveDetectBinding
 import com.wushupose.coach.inference.ImageUtils
@@ -183,10 +184,12 @@ class LiveDetectFragment : Fragment() {
             }
         }
 
-        binding.sliderTolerance.addOnChangeListener { _, value, _ ->
-            sharedState.updateConfig { it.copy(toleranceScale = value) }
-            updateToleranceLabel(value)
-        }
+        binding.sliderTolerance.addOnChangeListener(object : Slider.OnChangeListener {
+            override fun onValueChange(slider: Slider, value: Float, fromUser: Boolean) {
+                sharedState.updateConfig { it.copy(toleranceScale = value) }
+                updateToleranceLabel(value)
+            }
+        })
 
         binding.chipSkeleton.setOnCheckedChangeListener { _, checked ->
             sharedState.updateConfig { it.copy(showSkeleton = checked) }
