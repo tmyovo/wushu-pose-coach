@@ -1,6 +1,9 @@
 package com.wushupose.coach.ui
 
 import android.Manifest
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
@@ -12,7 +15,9 @@ import android.view.LayoutInflater
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
+import android.widget.ScrollView
 import android.widget.SeekBar
+import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.OptIn
@@ -37,6 +42,7 @@ import androidx.media3.exoplayer.ExoPlayer
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.slider.Slider
 import com.wushupose.coach.R
+import com.wushupose.coach.crash.CrashHandler
 import com.wushupose.coach.databinding.FragmentLiveDetectBinding
 import com.wushupose.coach.inference.ImageUtils
 import com.wushupose.coach.model.ActionTemplate
@@ -114,9 +120,9 @@ class LiveDetectFragment : Fragment() {
     private val pickOnnxModelLauncher =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri: Uri? ->
             if (uri != null) {
-                Toast.makeText(requireContext(), "正在导入离线模型...", Toast.LENGTH_SHORT).show()
+                context?.let { Toast.makeText(it, "正在导入离线模型...", Toast.LENGTH_SHORT).show() }
                 sharedState.importOnnxModel(uri) { status ->
-                    Toast.makeText(requireContext(), status.message, Toast.LENGTH_LONG).show()
+                    context?.let { Toast.makeText(it, status.message, Toast.LENGTH_LONG).show() }
                 }
             }
         }
@@ -180,9 +186,7 @@ class LiveDetectFragment : Fragment() {
         }
 
         binding.tvModelStatus.setOnClickListener {
-            if (!sharedState.modelStatus.value.isReady) {
-                pickOnnxModelLauncher.launch(arrayOf("*/*"))
-            }
+            showDiagnosticsDialog()
         }
 
         binding.sliderTolerance.addOnChangeListener(object : Slider.OnChangeListener {
@@ -268,10 +272,11 @@ class LiveDetectFragment : Fragment() {
                 }
                 launch {
                     sharedState.config.collect { cfg ->
-                        if (binding.sliderTolerance.value != cfg.toleranceScale) {
-                            binding.sliderTolerance.value = cfg.toleranceScale.coerceIn(0.5f, 1.8f)
+                        val clamped = cfg.toleranceScale.coerceIn(0.5f, 2.0f)
+                        if (kotlin.math.abs(binding.sliderTolerance.value - clamped) > 1e-3f) {
+                            binding.sliderTolerance.value = clamped
                         }
-                        updateToleranceLabel(cfg.toleranceScale)
+                        updateToleranceLabel(clamped)
                         if (binding.chipSkeleton.isChecked != cfg.showSkeleton) binding.chipSkeleton.isChecked = cfg.showSkeleton
                         if (binding.chipLabels.isChecked != cfg.showLabels) binding.chipLabels.isChecked = cfg.showLabels
                         if (binding.chipWeapon.isChecked != cfg.showWeaponAxis) binding.chipWeapon.isChecked = cfg.showWeaponAxis
@@ -341,77 +346,163 @@ class LiveDetectFragment : Fragment() {
         }
     }
 
+    private fun showDiagnosticsDialog() {
+        val ctx = context ?: return
+        val status = sharedState.modelStatus.value
+        val safeMode = CrashHandler.isSafeModeEnabled(ctx)
+        val lastCrash = CrashHandler.readLastCrashReport(ctx)
+
+        val diagText = buildString {
+            appendLine("【模型状态】")
+            appendLine(status.message)
+            appendLine()
+            appendLine("【设备信息】")
+            append(CrashHandler.buildDeviceSummary(ctx))
+            if (!lastCrash.isNullOrBlank()) {
+                appendLine()
+                appendLine("【最近一次异常记录】")
+                append(if (lastCrash.length > 3500) lastCrash.take(3500) + "\n...(已截断)" else lastCrash)
+            } else {
+                appendLine()
+                appendLine("【最近一次异常记录】无")
+            }
+        }
+
+        val tv = TextView(ctx).apply {
+            text = diagText
+            textSize = 11.5f
+            setPadding(44, 28, 44, 28)
+            setTextIsSelectable(true)
+        }
+        val scroll = ScrollView(ctx).apply { addView(tv) }
+
+        MaterialAlertDialogBuilder(ctx)
+            .setTitle("运行状态与兼容诊断")
+            .setView(scroll)
+            .setPositiveButton("复制诊断日志") { _, _ ->
+                val cm = ctx.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                cm?.setPrimaryClip(ClipData.newPlainText("wushu_diag", diagText))
+                Toast.makeText(ctx, "已复制诊断日志", Toast.LENGTH_SHORT).show()
+            }
+            .setNeutralButton(if (safeMode) "切回正常推理" else "切换安全模式") { _, _ ->
+                CrashHandler.setSafeModeEnabled(ctx, !safeMode)
+                Toast.makeText(ctx, "正在重新加载模型...", Toast.LENGTH_SHORT).show()
+                sharedState.reloadDetector { newStatus ->
+                    context?.let { Toast.makeText(it, newStatus.message, Toast.LENGTH_LONG).show() }
+                }
+            }
+            .setNegativeButton("关闭", null)
+            .show()
+    }
+
     private fun startCamera() {
         val ctx = context ?: return
-        val future = ProcessCameraProvider.getInstance(ctx)
-        future.addListener({
-            if (!isAdded || _binding == null || isVideoMode) return@addListener
-            try {
-                val provider = future.get()
-                cameraProvider = provider
-                provider.unbindAll()
+        val previewView = _binding?.previewView ?: return
+        previewView.post {
+            if (!isAdded || view == null || _binding == null || isVideoMode) return@post
+            val future = ProcessCameraProvider.getInstance(ctx)
+            future.addListener({
+                if (!isAdded || view == null || _binding == null || isVideoMode) return@addListener
+                try {
+                    val provider = future.get()
+                    cameraProvider = provider
+                    provider.unbindAll()
 
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = binding.previewView.surfaceProvider
-                }
-
-                val resolutionSelector = ResolutionSelector.Builder()
-                    .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
-                    .setResolutionStrategy(
-                        ResolutionStrategy(
-                            Size(960, 540),
-                            ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
-                        )
-                    )
-                    .build()
-
-                val analysis = ImageAnalysis.Builder()
-                    .setResolutionSelector(resolutionSelector)
-                    .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
-                    .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_RGBA_8888)
-                    .build()
-
-                analysis.setAnalyzer(analysisExecutor) { imageProxy ->
-                    if (isVideoMode || !isProcessingFrame.compareAndSet(false, true)) {
-                        imageProxy.close()
-                        return@setAnalyzer
+                    val preferredSelector = CameraSelector.Builder()
+                        .requireLensFacing(lensFacing)
+                        .build()
+                    val fallbackSelector = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
                     }
-                    var rawBitmap: Bitmap? = null
-                    var uprightBitmap: Bitmap? = null
-                    try {
-                        val rotation = imageProxy.imageInfo.rotationDegrees
-                        rawBitmap = imageProxy.toBitmap()
-                        imageProxy.close()
-
-                        uprightBitmap = ImageUtils.rotateBitmapIfNeeded(rawBitmap, rotation)
-                        if (uprightBitmap !== rawBitmap) {
-                            rawBitmap.recycle()
-                            rawBitmap = null
+                    val selector = when {
+                        runCatching { provider.hasCamera(preferredSelector) }.getOrDefault(false) -> preferredSelector
+                        runCatching { provider.hasCamera(fallbackSelector) }.getOrDefault(false) -> {
+                            lensFacing = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                                CameraSelector.LENS_FACING_FRONT
+                            } else {
+                                CameraSelector.LENS_FACING_BACK
+                            }
+                            fallbackSelector
                         }
-                        runInferenceAndRender(
-                            bitmap = uprightBitmap,
-                            mirrorX = (lensFacing == CameraSelector.LENS_FACING_FRONT)
+                        else -> {
+                            Toast.makeText(ctx, "未检测到可用摄像头，可使用「视频检测」导入视频", Toast.LENGTH_LONG).show()
+                            return@addListener
+                        }
+                    }
+
+                    val analyzer = ImageAnalysis.Analyzer { imageProxy ->
+                        if (isVideoMode || !isProcessingFrame.compareAndSet(false, true)) {
+                            imageProxy.close()
+                            return@Analyzer
+                        }
+                        var uprightBitmap: Bitmap? = null
+                        try {
+                            uprightBitmap = try {
+                                ImageUtils.imageProxyToUprightBitmap(imageProxy, maxEdge = 640)
+                            } finally {
+                                imageProxy.close()
+                            }
+                            if (uprightBitmap != null) {
+                                runInferenceAndRender(
+                                    bitmap = uprightBitmap,
+                                    mirrorX = (lensFacing == CameraSelector.LENS_FACING_FRONT)
+                                )
+                            }
+                        } catch (t: Throwable) {
+                            Log.e(TAG, "Camera frame analysis error", t)
+                        } finally {
+                            uprightBitmap?.recycle()
+                            isProcessingFrame.set(false)
+                        }
+                    }
+
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = binding.previewView.surfaceProvider
+                    }
+
+                    val resolutionSelector = ResolutionSelector.Builder()
+                        .setAspectRatioStrategy(AspectRatioStrategy.RATIO_16_9_FALLBACK_AUTO_STRATEGY)
+                        .setResolutionStrategy(
+                            ResolutionStrategy(
+                                Size(960, 540),
+                                ResolutionStrategy.FALLBACK_RULE_CLOSEST_HIGHER_THEN_LOWER
+                            )
                         )
-                    } catch (t: Throwable) {
-                        Log.e(TAG, "Camera frame analysis error", t)
-                        runCatching { imageProxy.close() }
-                    } finally {
-                        uprightBitmap?.recycle()
-                        rawBitmap?.recycle()
-                        isProcessingFrame.set(false)
+                        .build()
+
+                    val preferredAnalysis = ImageAnalysis.Builder()
+                        .setResolutionSelector(resolutionSelector)
+                        .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                        .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                        .build()
+                        .also { it.setAnalyzer(analysisExecutor, analyzer) }
+
+                    try {
+                        provider.bindToLifecycle(viewLifecycleOwner, selector, preview, preferredAnalysis)
+                    } catch (bindErr: Throwable) {
+                        // Fallback for strict OEM Camera2 HALs rejecting custom 16:9 ResolutionSelector
+                        Log.w(TAG, "Preferred camera binding failed, retrying default YUV config", bindErr)
+                        provider.unbindAll()
+                        val safePreview = Preview.Builder().build().also {
+                            it.surfaceProvider = binding.previewView.surfaceProvider
+                        }
+                        val safeAnalysis = ImageAnalysis.Builder()
+                            .setBackpressureStrategy(ImageAnalysis.STRATEGY_KEEP_ONLY_LATEST)
+                            .setOutputImageFormat(ImageAnalysis.OUTPUT_IMAGE_FORMAT_YUV_420_888)
+                            .build()
+                            .also { it.setAnalyzer(analysisExecutor, analyzer) }
+                        provider.bindToLifecycle(viewLifecycleOwner, selector, safePreview, safeAnalysis)
+                    }
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Failed to bind CameraX use cases", t)
+                    context?.let {
+                        Toast.makeText(it, "相机启动失败：${t.message ?: "设备相机不可用"}", Toast.LENGTH_LONG).show()
                     }
                 }
-
-                val selector = CameraSelector.Builder()
-                    .requireLensFacing(lensFacing)
-                    .build()
-
-                provider.bindToLifecycle(viewLifecycleOwner, selector, preview, analysis)
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed to bind CameraX use cases", t)
-                Toast.makeText(ctx, "相机启动失败：${t.message}", Toast.LENGTH_SHORT).show()
-            }
-        }, ContextCompat.getMainExecutor(ctx))
+            }, ContextCompat.getMainExecutor(ctx))
+        }
     }
 
     private fun enterVideoPlaybackMode(uri: Uri) {
@@ -588,9 +679,10 @@ class LiveDetectFragment : Fragment() {
         super.onDestroyView()
         videoInferenceJob?.cancel()
         releaseVideoPlayer()
-        cameraProvider?.unbindAll()
+        runCatching { cameraProvider?.unbindAll() }
         if (::analysisExecutor.isInitialized) {
-            analysisExecutor.shutdownNow()
+            // Use graceful shutdown() instead of shutdownNow() so an active JNI call isn't interrupted mid-flight
+            analysisExecutor.shutdown()
         }
         _binding = null
     }

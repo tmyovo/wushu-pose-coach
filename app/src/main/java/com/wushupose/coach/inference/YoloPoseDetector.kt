@@ -8,11 +8,14 @@ import android.content.Context
 import android.graphics.Bitmap
 import android.net.Uri
 import android.util.Log
+import com.wushupose.coach.crash.CrashHandler
 import com.wushupose.coach.model.ModelStatus
 import com.wushupose.coach.model.PersonDetection
 import com.wushupose.coach.model.WeaponMode
 import java.io.File
 import java.io.FileOutputStream
+import java.nio.ByteBuffer
+import java.nio.ByteOrder
 import java.nio.FloatBuffer
 import kotlin.math.max
 import kotlin.math.min
@@ -20,8 +23,9 @@ import kotlin.math.min
 /**
  * Offline multi-person pose detector backed by ONNX Runtime Android (YOLO11n-pose / YOLOv8n-pose).
  * - Automatically reads input resolution [1, 3, H, W] from the ONNX graph.
- * - Uses XNNPACK (or optional NNAPI) with clean fallback to CPU.
- * - Never crashes if model weights are missing; reports clear ModelStatus and supports runtime .onnx import.
+ * - Uses direct ByteBuffer & reusable input/output scratch buffers to prevent OOM on low-RAM phones.
+ * - Integrates NativeCrashSentinel: if a device suffers a native JNI crash, automatically drops into
+ *   Safe Mode (1-thread, NO_OPT) on next launch instead of crash-looping.
  */
 class YoloPoseDetector(private val context: Context) {
 
@@ -42,11 +46,14 @@ class YoloPoseDetector(private val context: Context) {
     private var inputName: String = "images"
     private var inputWidth: Int = 480
     private var inputHeight: Int = 480
+    private var firstRunVerified: Boolean = false
 
-    // Pre-allocated preprocessing buffers to eliminate per-frame GC spikes
+    // Pre-allocated preprocessing & output buffers to eliminate per-frame GC / OOM spikes
     private var letterboxBitmap: Bitmap? = null
     private var pixelScratch: IntArray = IntArray(0)
     private var floatScratch: FloatArray = FloatArray(0)
+    private var directInputBuffer: FloatBuffer? = null
+    private var outputScratch: FloatArray = FloatArray(0)
 
     @Volatile
     var status: ModelStatus = ModelStatus(
@@ -61,6 +68,10 @@ class YoloPoseDetector(private val context: Context) {
     fun initialize(useNnapi: Boolean = false): ModelStatus {
         synchronized(lock) {
             releaseSessionLocked()
+            firstRunVerified = false
+
+            val recoveredFromNative = CrashHandler.checkAndRecoverFromPreviousNativeCrash(context)
+            val safeMode = CrashHandler.isSafeModeEnabled(context)
 
             val modelFile = resolveModelFile()
             if (modelFile == null || !modelFile.exists() || modelFile.length() < 1024L) {
@@ -75,26 +86,37 @@ class YoloPoseDetector(private val context: Context) {
             }
 
             return try {
+                CrashHandler.markNativeOperationStart(context, "ORT_SESSION_INIT(safeMode=$safeMode)")
+
                 val env = ortEnv ?: OrtEnvironment.getEnvironment().also { ortEnv = it }
-                val threads = max(2, min(4, Runtime.getRuntime().availableProcessors() / 2))
+                val threads = if (safeMode) {
+                    1
+                } else {
+                    max(2, min(4, Runtime.getRuntime().availableProcessors() / 2))
+                }
+
                 val sessionOptions = OrtSession.SessionOptions().apply {
                     setIntraOpNumThreads(threads)
                     setInterOpNumThreads(1)
-                    setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)
+                    setOptimizationLevel(
+                        if (safeMode) OrtSession.SessionOptions.OptLevel.NO_OPT
+                        else OrtSession.SessionOptions.OptLevel.BASIC_OPT
+                    )
                 }
 
-                var providerLabel = "CPU MLAS (${threads}T)"
-                if (useNnapi) {
+                var providerLabel = if (safeMode) "安全模式(1T)" else "CPU (${threads}T)"
+                if (useNnapi && !safeMode) {
                     try {
                         sessionOptions.addNnapi()
                         providerLabel = "NNAPI + CPU"
                     } catch (t: Throwable) {
-                        Log.w(TAG, "NNAPI unavailable, falling back to CPU MLAS", t)
+                        Log.w(TAG, "NNAPI unavailable, falling back to CPU", t)
                     }
                 }
 
                 val session = env.createSession(modelFile.absolutePath, sessionOptions)
                 sessionOptions.close()
+                CrashHandler.markNativeOperationEnd(context)
 
                 val firstInputName = session.inputNames.firstOrNull() ?: "images"
                 val tensorInfo = session.inputInfo[firstInputName]?.info as? TensorInfo
@@ -108,15 +130,17 @@ class YoloPoseDetector(private val context: Context) {
                 inputWidth = w
                 allocateBuffersLocked(w, h)
 
+                val prefix = if (recoveredFromNative) "已启用安全模式 · " else ""
                 status = ModelStatus(
                     isReady = true,
                     modelName = modelFile.name,
                     inputSize = w,
                     providerName = providerLabel,
-                    message = "离线模型就绪：${modelFile.name} (${w}x${h} · $providerLabel)"
+                    message = "${prefix}离线模型就绪：${modelFile.name} (${w}x${h} · $providerLabel)"
                 )
                 status
             } catch (t: Throwable) {
+                CrashHandler.markNativeOperationEnd(context)
                 Log.e(TAG, "Failed to load ONNX pose model", t)
                 releaseSessionLocked()
                 status = ModelStatus(
@@ -124,7 +148,7 @@ class YoloPoseDetector(private val context: Context) {
                     modelName = modelFile.name,
                     inputSize = 480,
                     providerName = "错误",
-                    message = "模型加载失败：${t.message ?: "请检查是否为有效的 YOLO-Pose ONNX 模型"}"
+                    message = "模型加载失败（点击查看诊断）：${t.message ?: "请检查设备 ABI 或重新导入模型"}"
                 )
                 status
             }
@@ -176,6 +200,7 @@ class YoloPoseDetector(private val context: Context) {
             val env = ortEnv ?: return emptyList()
             val session = ortSession ?: return emptyList()
             val lbBitmap = letterboxBitmap ?: return emptyList()
+            val inputBuf = directInputBuffer ?: return emptyList()
             if (bitmap.isRecycled || bitmap.width <= 0 || bitmap.height <= 0) return emptyList()
 
             val letterboxInfo = ImageUtils.bitmapToLetterboxNchw(
@@ -187,18 +212,33 @@ class YoloPoseDetector(private val context: Context) {
                 outFloatArray = floatScratch
             )
 
+            inputBuf.clear()
+            inputBuf.put(floatScratch)
+            inputBuf.rewind()
+
             val inputShape = longArrayOf(1L, 3L, inputHeight.toLong(), inputWidth.toLong())
-            val inputTensor = OnnxTensor.createTensor(env, FloatBuffer.wrap(floatScratch), inputShape)
+            if (!firstRunVerified) {
+                CrashHandler.markNativeOperationStart(context, "ORT_FIRST_RUN(${inputWidth}x${inputHeight})")
+            }
+
+            val inputTensor = OnnxTensor.createTensor(env, inputBuf, inputShape)
             val detections = try {
                 val result = session.run(mapOf(inputName to inputTensor))
                 try {
+                    if (!firstRunVerified) {
+                        firstRunVerified = true
+                        CrashHandler.markNativeOperationEnd(context)
+                    }
                     val outTensor = result.get(0) as? OnnxTensor ?: return emptyList()
                     val outShape = outTensor.info.shape
                     val outBuf = outTensor.floatBuffer ?: return emptyList()
-                    val rawOut = FloatArray(outBuf.remaining())
-                    outBuf.get(rawOut)
+                    val needed = outBuf.remaining()
+                    if (outputScratch.size != needed) {
+                        outputScratch = FloatArray(needed)
+                    }
+                    outBuf.get(outputScratch, 0, needed)
                     YoloPoseOutputParser.parse(
-                        rawOutput = rawOut,
+                        rawOutput = outputScratch,
                         shape = outShape,
                         letterbox = letterboxInfo,
                         confThreshold = confThreshold,
@@ -233,6 +273,7 @@ class YoloPoseDetector(private val context: Context) {
             releaseSessionLocked()
             letterboxBitmap?.recycle()
             letterboxBitmap = null
+            directInputBuffer = null
             ortEnv?.close()
             ortEnv = null
         }
@@ -258,6 +299,11 @@ class YoloPoseDetector(private val context: Context) {
         val floats = 3 * pixels
         if (floatScratch.size != floats) {
             floatScratch = FloatArray(floats)
+        }
+        if (directInputBuffer == null || directInputBuffer?.capacity() != floats) {
+            directInputBuffer = ByteBuffer.allocateDirect(floats * 4)
+                .order(ByteOrder.nativeOrder())
+                .asFloatBuffer()
         }
     }
 

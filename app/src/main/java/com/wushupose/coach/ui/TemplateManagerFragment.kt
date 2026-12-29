@@ -191,7 +191,13 @@ class TemplateManagerFragment : Fragment() {
             putExtra(Intent.EXTRA_SUBJECT, "${template.name}.json")
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        startActivity(Intent.createChooser(intent, "导出动作模板 JSON"))
+        runCatching {
+            startActivity(Intent.createChooser(intent, "导出动作模板 JSON"))
+        }.onFailure {
+            context?.let { ctx ->
+                Toast.makeText(ctx, "当前设备未找到可接收 JSON 文件的应用", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     private fun confirmDelete(template: ActionTemplate) {

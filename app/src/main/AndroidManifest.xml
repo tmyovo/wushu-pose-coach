@@ -8,9 +8,11 @@
     <uses-permission android:name="android.permission.CAMERA" />
 
     <application
+        android:name=".WushuCoachApplication"
         android:allowBackup="true"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
+        android:largeHeap="true"
         android:roundIcon="@mipmap/ic_launcher"
         android:supportsRtl="true"
         android:theme="@style/Theme.WushuPoseCoach">
@@ -24,6 +26,11 @@
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <activity
+            android:name=".ui.CrashReportActivity"
+            android:exported="false"
+            android:process=":crash" />
 
         <provider
             android:name="androidx.core.content.FileProvider"

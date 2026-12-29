@@ -174,37 +174,56 @@ class RecordTemplateFragment : Fragment() {
 
     private fun startRecordCamera() {
         val ctx = context ?: return
-        val future = ProcessCameraProvider.getInstance(ctx)
-        future.addListener({
-            if (!isAdded || _binding == null) return@addListener
-            try {
-                val provider = future.get()
-                cameraProvider = provider
-                provider.unbindAll()
+        val previewView = _binding?.recordPreviewView ?: return
+        previewView.post {
+            if (!isAdded || view == null || _binding == null) return@post
+            val future = ProcessCameraProvider.getInstance(ctx)
+            future.addListener({
+                if (!isAdded || view == null || _binding == null) return@addListener
+                try {
+                    val provider = future.get()
+                    cameraProvider = provider
+                    provider.unbindAll()
 
-                val preview = Preview.Builder().build().also {
-                    it.surfaceProvider = binding.recordPreviewView.surfaceProvider
+                    val preferredSelector = CameraSelector.Builder()
+                        .requireLensFacing(lensFacing)
+                        .build()
+                    val fallbackSelector = if (lensFacing == CameraSelector.LENS_FACING_BACK) {
+                        CameraSelector.DEFAULT_FRONT_CAMERA
+                    } else {
+                        CameraSelector.DEFAULT_BACK_CAMERA
+                    }
+                    val selector = when {
+                        runCatching { provider.hasCamera(preferredSelector) }.getOrDefault(false) -> preferredSelector
+                        runCatching { provider.hasCamera(fallbackSelector) }.getOrDefault(false) -> fallbackSelector
+                        else -> {
+                            Toast.makeText(ctx, "未检测到可用摄像头，请点击下方从相册导入示范视频", Toast.LENGTH_LONG).show()
+                            return@addListener
+                        }
+                    }
+
+                    val preview = Preview.Builder().build().also {
+                        it.surfaceProvider = binding.recordPreviewView.surfaceProvider
+                    }
+                    val qualitySelector = QualitySelector.fromOrderedList(
+                        listOf(Quality.HD, Quality.SD, Quality.LOWEST),
+                        FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
+                    )
+                    val recorder = Recorder.Builder()
+                        .setQualitySelector(qualitySelector)
+                        .build()
+                    val capture = VideoCapture.withOutput(recorder)
+                    videoCapture = capture
+
+                    provider.bindToLifecycle(viewLifecycleOwner, selector, preview, capture)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Failed starting CameraX VideoCapture", t)
+                    context?.let {
+                        Toast.makeText(it, "录像相机初始化失败：${t.message}", Toast.LENGTH_SHORT).show()
+                    }
                 }
-                val qualitySelector = QualitySelector.from(
-                    Quality.HD,
-                    FallbackStrategy.lowerQualityOrHigherThan(Quality.SD)
-                )
-                val recorder = Recorder.Builder()
-                    .setQualitySelector(qualitySelector)
-                    .build()
-                val capture = VideoCapture.withOutput(recorder)
-                videoCapture = capture
-
-                val selector = CameraSelector.Builder()
-                    .requireLensFacing(lensFacing)
-                    .build()
-
-                provider.bindToLifecycle(viewLifecycleOwner, selector, preview, capture)
-            } catch (t: Throwable) {
-                Log.e(TAG, "Failed starting CameraX VideoCapture", t)
-                Toast.makeText(ctx, "录像相机初始化失败：${t.message}", Toast.LENGTH_SHORT).show()
-            }
-        }, ContextCompat.getMainExecutor(ctx))
+            }, ContextCompat.getMainExecutor(ctx))
+        }
     }
 
     private fun startVideoRecording() {
@@ -238,16 +257,17 @@ class RecordTemplateFragment : Fragment() {
 
                     is VideoRecordEvent.Finalize -> {
                         activeRecording = null
-                        if (_binding != null) {
-                            binding.btnRecordToggle.text = getString(R.string.record_start)
-                            binding.tvRecordTimer.visibility = View.GONE
-                        }
+                        if (!isAdded || _binding == null) return@start
+                        binding.btnRecordToggle.text = getString(R.string.record_start)
+                        binding.tvRecordTimer.visibility = View.GONE
                         if (event.hasError()) {
-                            Toast.makeText(
-                                requireContext(),
-                                "录制失败 (错误码 ${event.error})",
-                                Toast.LENGTH_SHORT
-                            ).show()
+                            context?.let {
+                                Toast.makeText(
+                                    it,
+                                    "录制失败 (错误码 ${event.error})",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            }
                         } else {
                             openEditorForVideo(Uri.fromFile(outFile), sourceType = "CAMERA")
                         }

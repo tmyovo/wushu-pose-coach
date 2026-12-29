@@ -1,5 +1,6 @@
 package com.wushupose.coach
 
+import com.wushupose.coach.inference.ImageUtils
 import com.wushupose.coach.inference.LetterboxInfo
 import com.wushupose.coach.inference.LumaFrame
 import com.wushupose.coach.inference.WeaponAxisEstimator
@@ -177,5 +178,41 @@ class YoloOutputParserUnitTest {
         val flatFrame = LumaFrame(w, h, w, h, ByteArray(w * h) { 128.toByte() })
         val degraded = WeaponAxisEstimator.estimate(flatFrame, person, WeaponMode.ONE_HAND)
         assertNull(degraded)
+    }
+
+    @Test
+    fun yuv420ToArgbHandlesPlanarAndSemiPlanarStridesSafely() {
+        // 8x6 neutral gray frame (Y=128, U=128, V=128) with padded OEM rowStride=12 and semi-planar pixelStride=2
+        val srcW = 8
+        val srcH = 6
+        val yRowStride = 12
+        val uvRowStride = 12
+        val yBytes = ByteArray(yRowStride * srcH) { 128.toByte() }
+        val uBytes = ByteArray(uvRowStride * (srcH / 2)) { 128.toByte() }
+        val vBytes = ByteArray(uvRowStride * (srcH / 2)) { 128.toByte() }
+
+        val argb = ImageUtils.yuv420ToArgbPixels(
+            yBytes = yBytes,
+            uBytes = uBytes,
+            vBytes = vBytes,
+            srcWidth = srcW,
+            srcHeight = srcH,
+            yRowStride = yRowStride,
+            yPixelStride = 1,
+            uRowStride = uvRowStride,
+            uPixelStride = 2,
+            vRowStride = uvRowStride,
+            vPixelStride = 2,
+            outWidth = 4,
+            outHeight = 3
+        )
+
+        assertEquals(12, argb.size)
+        for (px in argb) {
+            val r = (px shr 16) and 0xFF
+            val g = (px shr 8) and 0xFF
+            val b = px and 0xFF
+            assertTrue("Expected neutral gray near 130, got ($r,$g,$b)", abs(r - g) <= 2 && abs(g - b) <= 2 && r in 120..140)
+        }
     }
 }

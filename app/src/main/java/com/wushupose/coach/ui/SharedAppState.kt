@@ -80,6 +80,16 @@ class SharedAppState(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun reloadDetector(onComplete: (ModelStatus) -> Unit = {}) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val newStatus = detector.initialize(useNnapi = _config.value.useNnapi)
+            _modelStatus.value = newStatus
+            withContext(Dispatchers.Main) {
+                onComplete(newStatus)
+            }
+        }
+    }
+
     override fun onCleared() {
         super.onCleared()
         detector.close()
